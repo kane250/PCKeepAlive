@@ -48,6 +48,12 @@ static volatile bool g_webStop = false;
 
 static CRITICAL_SECTION g_logCs;
 
+// ─── 系统托盘 ───────────────────────────────────────────────
+static NOTIFYICONDATAW g_nid = {};
+static UINT g_trayMsgId = 0;
+static bool g_trayIconAdded = false;
+static bool g_hiddenToTray = false;
+
 // ─── 随机间隔 ───────────────────────────────────────────────
 // 基准值 ±50% 随机波动，最小 5 秒
 static int RandomizeInterval(int baseSeconds)
@@ -352,6 +358,29 @@ static void AddUrlDialog(HWND parent);
 // ─── 窗口过程 ───────────────────────────────────────────────
 static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
+    // 系统托盘回调消息（运行时注册，不能用作 case 标签）
+    if (g_trayMsgId && msg == g_trayMsgId) {
+        switch (lp) {
+        case WM_LBUTTONDBLCLK:
+            ShowWindow(hwnd, SW_RESTORE);
+            SetForegroundWindow(hwnd);
+            break;
+        case WM_RBUTTONUP: {
+            HMENU hMenu = CreatePopupMenu();
+            AppendMenuW(hMenu, MF_STRING, 2001, L"显示窗口");
+            AppendMenuW(hMenu, MF_STRING, 2002, L"退出");
+            POINT pt;
+            GetCursorPos(&pt);
+            SetForegroundWindow(hwnd);
+            TrackPopupMenu(hMenu, TPM_RIGHTBUTTON, pt.x, pt.y, 0, hwnd, nullptr);
+            PostMessageW(hwnd, WM_NULL, 0, 0);
+            DestroyMenu(hMenu);
+            break;
+        }
+        }
+        return 0;
+    }
+
     switch (msg) {
     case WM_CREATE: {
         // 功能开关复选框
@@ -394,6 +423,18 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             470, 625, 70, 28, hwnd, (HMENU)IDC_BTN_STOP, nullptr, nullptr);
 
         g_hwndLog = GetDlgItem(hwnd, IDC_EDIT_LOG);
+
+        // 系统托盘图标（右下角）
+        g_trayMsgId = RegisterWindowMessageW(L"PCKeepAliveTrayMsg");
+        g_nid.cbSize = sizeof(g_nid);
+        g_nid.hWnd = hwnd;
+        g_nid.uID = 1;
+        g_nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
+        g_nid.uCallbackMessage = g_trayMsgId;
+        g_nid.hIcon = LoadIcon(nullptr, IDI_INFORMATION);
+        wcscpy_s(g_nid.szTip, L"PC KeepAlive - PC保活工具");
+        Shell_NotifyIconW(NIM_ADD, &g_nid);
+        g_trayIconAdded = true;
         break;
     }
 
@@ -401,6 +442,14 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         HDC hdc = (HDC)wp;
         SetBkMode(hdc, TRANSPARENT);
         return (INT_PTR)GetSysColorBrush(COLOR_BTNFACE);
+    }
+
+    case WM_CLOSE: {
+        // 关闭按钮 → 最小化到托盘
+        ShowWindow(hwnd, SW_HIDE);
+        g_hiddenToTray = true;
+        Log(L"程序已最小化到系统托盘，双击图标恢复窗口。");
+        break;
     }
 
     case WM_COMMAND: {
@@ -489,6 +538,17 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
             }
             break;
         }
+        case 2001: // 显示窗口
+            ShowWindow(hwnd, SW_RESTORE);
+            SetForegroundWindow(hwnd);
+            break;
+        case 2002: // 退出
+            if (g_trayIconAdded) {
+                Shell_NotifyIconW(NIM_DELETE, &g_nid);
+                g_trayIconAdded = false;
+            }
+            DestroyWindow(hwnd);
+            break;
         }
         break;
     }
