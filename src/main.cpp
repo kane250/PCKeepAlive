@@ -76,6 +76,14 @@ static void Log(const std::wstring& msg)
         SendMessageW(g_hwndLog, EM_REPLACESEL, 0, (LPARAM)line.c_str());
     }
     LeaveCriticalSection(&g_logCs);
+
+    // 同时写入日志文件（用于无窗口时诊断）
+    FILE* fp = nullptr;
+    _wfopen_s(&fp, (g_iniPath.substr(0, g_iniPath.size() - 10) + L"log.txt").c_str(), L"a, ccs=UTF-8");
+    if (fp) {
+        fputws(line.c_str(), fp);
+        fclose(fp);
+    }
 }
 
 // ─── InputSim 实现 ──────────────────────────────────────────
@@ -383,6 +391,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
     switch (msg) {
     case WM_CREATE: {
+        Log(L"WM_CREATE: 开始创建控件");
         // 功能开关复选框
         CreateWindowW(L"BUTTON", L"鼠标随机移动", WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
             20, 35, 200, 22, hwnd, (HMENU)IDC_CHK_MOUSE, nullptr, nullptr);
@@ -435,6 +444,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         wcscpy_s(g_nid.szTip, L"PC KeepAlive - PC保活工具");
         Shell_NotifyIconW(NIM_ADD, &g_nid);
         g_trayIconAdded = true;
+        Log(L"WM_CREATE: 控件和托盘图标创建完成");
         break;
     }
 
@@ -662,6 +672,24 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow)
     std::wstring dir = (pos != std::wstring::npos) ? std::wstring(exePath).substr(0, pos) : L".";
     g_iniPath = dir + L"\\config.ini";
 
+    // 立即写启动日志到文件（诊断用）
+    {
+        std::wstring logPath = dir + L"\\log.txt";
+        FILE* fp = nullptr;
+        _wfopen_s(&fp, logPath.c_str(), L"w, ccs=UTF-8");
+        if (fp) {
+            fwprintf(fp, L"PCKeepAlive 启动\n");
+            fwprintf(fp, L"exe路径: %s\n", exePath);
+            fwprintf(fp, L"工作目录: %s\n", dir.c_str());
+            fwprintf(fp, L"配置文件: %s\n", g_iniPath.c_str());
+            fclose(fp);
+        }
+    }
+
+    // 启动确认弹窗
+    MessageBoxW(nullptr, L"PC KeepAlive 正在启动...\n如未弹出主窗口，请查看同目录 log.txt", 
+        L"PC KeepAlive", MB_OK | MB_ICONINFORMATION);
+
     // 加载配置
     g_settings = Config::Load(g_iniPath);
 
@@ -672,13 +700,27 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow)
     wc.hInstance = hInst;
     wc.lpszClassName = L"PCKeepAliveWnd";
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
-    RegisterClassExW(&wc);
+    if (!RegisterClassExW(&wc)) {
+        // 注册失败，写日志
+        FILE* fp = nullptr;
+        _wfopen_s(&fp, (dir + L"\\log.txt").c_str(), L"a, ccs=UTF-8");
+        if (fp) { fwprintf(fp, L"RegisterClassExW 失败, err=%lu\n", GetLastError()); fclose(fp); }
+        return 1;
+    }
 
     // 创建主窗口
     g_hwndMain = CreateWindowExW(0, L"PCKeepAliveWnd", L"PC KeepAlive - PC保活工具",
         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
         CW_USEDEFAULT, CW_USEDEFAULT, 560, 680,
         nullptr, nullptr, hInst, nullptr);
+
+    if (!g_hwndMain) {
+        FILE* fp = nullptr;
+        _wfopen_s(&fp, (dir + L"\\log.txt").c_str(), L"a, ccs=UTF-8");
+        if (fp) { fwprintf(fp, L"CreateWindowExW 失败, err=%lu\n", GetLastError()); fclose(fp); }
+        MessageBoxW(nullptr, L"窗口创建失败，请查看 log.txt", L"PC KeepAlive", MB_OK | MB_ICONERROR);
+        return 1;
+    }
 
     // 设置初始状态
     CheckDlgButton(g_hwndMain, IDC_CHK_MOUSE, g_settings.enableMouse ? BST_CHECKED : BST_UNCHECKED);
@@ -694,6 +736,13 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow)
 
     ShowWindow(g_hwndMain, nCmdShow);
     UpdateWindow(g_hwndMain);
+
+    // 写窗口创建成功日志
+    {
+        FILE* fp = nullptr;
+        _wfopen_s(&fp, (dir + L"\\log.txt").c_str(), L"a, ccs=UTF-8");
+        if (fp) { fwprintf(fp, L"主窗口已创建并显示\n"); fclose(fp); }
+    }
 
     Log(L"PC KeepAlive 已就绪，点击「启动」开始保活。");
 
