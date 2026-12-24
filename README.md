@@ -12,6 +12,7 @@
 - **阻止睡眠/休眠**：调用 Win32 `SetThreadExecutionState`，阻止系统睡眠、休眠和关闭屏幕
 - **定期 Web 访问**：按可配置的网址列表定期发送 HTTP GET 请求（WinHTTP API），保持网络活跃（间隔随机波动，基准 ±50%）
 - **开机自动启动**：通过注册表 `HKCU\...\Run` 实现开机自启，启动后自动开始保活
+- **系统托盘图标**：程序运行时在右下角系统托盘显示图标，双击恢复窗口，右键菜单可显示窗口或退出
 
 ## 使用方法
 
@@ -66,6 +67,7 @@ Url3=https://www.google.com
 | Web 访问 | WinHTTP（Windows 自带） |
 | 配置 | INI 文件（`GetPrivateProfileString` / `WritePrivateProfileString`） |
 | 开机自启 | 注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
+| 系统托盘 | `Shell_NotifyIcon`（右下角图标，双击恢复，右键菜单） |
 | GUI | Win32 API（窗口、按钮、复选框、列表框、编辑框） |
 
 ## 编译
