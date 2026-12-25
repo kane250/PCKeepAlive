@@ -73,15 +73,20 @@ Url3=https://www.google.com
 ## 编译
 
 ```bash
-x86_64-w64-mingw32-g++ -mwindows -O2 -o PCKeepAlive.exe main.cpp -lwinhttp
+# 编译 + strip 去调试符号（产出 ~275KB 独立 exe，无运行时 DLL 依赖）
+x86_64-w64-mingw32-g++ -mwindows -O2 -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 \
+    -static-libgcc -static-libstdc++ -static -o PCKeepAlive.exe main.cpp -lwinhttp
+x86_64-w64-mingw32-strip PCKeepAlive.exe
 ```
+
+> 不加 `-static` 则依赖 `libgcc_s_seh-1.dll` / `libstdc++-6.dll`（~225KB 但需随包附带 DLL）；加 `-static` 并 `strip` 后为 ~275KB 单文件自包含。**务必 strip**，否则调试符号会让 exe 膨胀到 ~2.8MB。
 
 ## 目录结构
 
 ```
 PCKeepAlive-native/
 ├── dist/
-│   └── PCKeepAlive.exe          # 225KB 纯原生 exe
+│   └── PCKeepAlive.exe          # 275KB 纯原生 exe（strip 后，无运行时依赖）
 ├── src/
 │   ├── main.cpp                  # 主程序（入口 + GUI + 所有服务实现）
 │   ├── input_simulator.h         # SendInput 声明
