@@ -29,6 +29,7 @@
 #define IDC_BTN_STOP      1012
 #define IDC_EDIT_LOG      1013
 #define IDC_BTN_ADD_URL   1014
+#define IDC_URL_EDIT      3001  // 添加网址对话框的输入框 ID（避免与 IDOK=1 冲突）
 
 // ─── 定时器 ─────────────────────────────────────────────────
 #define TIMER_MOUSE    1
@@ -603,18 +604,63 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     return 0;
 }
 
+// ─── 添加网址对话框窗口过程 ─────────────────────────────
+static LRESULT CALLBACK AddUrlWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+{
+    switch (msg) {
+    case WM_COMMAND: {
+        int code = HIWORD(wp);
+        int id = LOWORD(wp);
+        // 仅响应按钮点击的 BN_CLICKED，屏蔽 EN_SETFOCUS/EN_CHANGE 等输入框通知
+        if (code != BN_CLICKED) break;
+        if (id == IDOK) {
+            HWND hEdit = GetDlgItem(hwnd, IDC_URL_EDIT);
+            int len = GetWindowTextLengthW(hEdit);
+            std::wstring url(len, L'\0');
+            GetWindowTextW(hEdit, url.data(), len + 1);
+            url.resize(len);
+            if (!url.empty())
+                SendMessageW(g_hwndLbUrls, LB_ADDSTRING, 0, (LPARAM)url.c_str());
+            DestroyWindow(hwnd);
+        } else if (id == IDCANCEL) {
+            DestroyWindow(hwnd);
+        }
+        break;
+    }
+    case WM_CLOSE:
+        DestroyWindow(hwnd);
+        break;
+    default:
+        return DefWindowProcW(hwnd, msg, wp, lp);
+    }
+    return 0;
+}
+
 // ─── 添加网址 ───────────────────────────────────────────────
 static void AddUrlDialog(HWND parent)
 {
-    HWND hDlg = CreateWindowExW(WS_EX_DLGMODALFRAME, L"#32770", L"添加网址",
+    // 注册自定义窗口类
+    static bool classRegistered = false;
+    if (!classRegistered) {
+        WNDCLASSEXW wc = {};
+        wc.cbSize = sizeof(wc);
+        wc.lpfnWndProc = AddUrlWndProc;
+        wc.hInstance = (HINSTANCE)GetWindowLongPtrW(parent, GWLP_HINSTANCE);
+        wc.lpszClassName = L"PCKeepAliveAddUrlWnd";
+        wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+        RegisterClassExW(&wc);
+        classRegistered = true;
+    }
+
+    HWND hDlg = CreateWindowExW(WS_EX_DLGMODALFRAME, L"PCKeepAliveAddUrlWnd", L"添加网址",
         WS_POPUP | WS_CAPTION | WS_SYSMENU,
-        200, 200, 360, 160,
+        CW_USEDEFAULT, CW_USEDEFAULT, 360, 160,
         parent, nullptr, nullptr, nullptr);
 
     CreateWindowW(L"STATIC", L"请输入网址（如 https://www.example.com）",
         WS_CHILD | WS_VISIBLE, 10, 10, 340, 20, hDlg, nullptr, nullptr, nullptr);
     HWND hEdit = CreateWindowW(L"EDIT", L"https://", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL,
-        10, 35, 340, 24, hDlg, (HMENU)1, nullptr, nullptr);
+        10, 35, 340, 24, hDlg, (HMENU)IDC_URL_EDIT, nullptr, nullptr);
     CreateWindowW(L"BUTTON", L"确定", WS_CHILD | WS_VISIBLE | BS_DEFPUSHBUTTON,
         130, 70, 70, 26, hDlg, (HMENU)IDOK, nullptr, nullptr);
     CreateWindowW(L"BUTTON", L"取消", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
@@ -630,6 +676,9 @@ static void AddUrlDialog(HWND parent)
 
     ShowWindow(hDlg, SW_SHOW);
     SetForegroundWindow(hDlg);
+
+    // 模态：禁用父窗口，把焦点交给输入框
+    EnableWindow(parent, FALSE);
     SetFocus(hEdit);
 
     // 模态消息循环
@@ -637,26 +686,16 @@ static void AddUrlDialog(HWND parent)
     while (IsWindow(hDlg)) {
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
             if (msg.message == WM_QUIT) break;
-            if (!IsDialogMessageW(hDlg, &msg)) {
-                TranslateMessage(&msg);
-                DispatchMessageW(&msg);
-            }
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
         }
         if (!IsWindow(hDlg)) break;
         WaitMessage();
     }
 
-    // 获取输入结果
-    int len = GetWindowTextLengthW(hEdit);
-    std::wstring url(len, L'\0');
-    GetWindowTextW(hEdit, url.data(), len + 1);
-    url.resize(len);
-
-    if (!url.empty()) {
-        SendMessageW(g_hwndLbUrls, LB_ADDSTRING, 0, (LPARAM)url.c_str());
-    }
-
-    DestroyWindow(hDlg);
+    // 恢复父窗口
+    EnableWindow(parent, TRUE);
+    SetForegroundWindow(parent);
 }
 
 // ─── WinMain ────────────────────────────────────────────────
@@ -685,10 +724,6 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow)
             fclose(fp);
         }
     }
-
-    // 启动确认弹窗
-    MessageBoxW(nullptr, L"PC KeepAlive 正在启动...\n如未弹出主窗口，请查看同目录 log.txt", 
-        L"PC KeepAlive", MB_OK | MB_ICONINFORMATION);
 
     // 加载配置
     g_settings = Config::Load(g_iniPath);
