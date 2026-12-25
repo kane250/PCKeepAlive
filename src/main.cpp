@@ -1,4 +1,4 @@
-// PCKeepAlive - Windows PC 保活工具（纯原生 C++ + Win32 API）
+// KeepAlive - Windows PC 保活工具（纯原生 C++ + Win32 API）
 // 功能：鼠标键盘随机活动、防睡眠休眠、定期 Web 访问、开机自启
 
 #include <windows.h>
@@ -144,7 +144,7 @@ namespace WebAccess {
 
 int AccessUrl(const std::wstring& url, int timeoutSeconds)
 {
-    HINTERNET hSession = WinHttpOpen(L"PCKeepAlive/1.0",
+    HINTERNET hSession = WinHttpOpen(L"KeepAlive/1.0",
         WINHTTP_ACCESS_TYPE_DEFAULT_PROXY,
         WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!hSession) return 0;
@@ -290,7 +290,7 @@ void Save(const std::wstring& iniPath, const Settings& s)
 namespace Startup {
 
 static const wchar_t* RUN_KEY = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-static const wchar_t* VALUE_NAME = L"PCKeepAlive";
+static const wchar_t* VALUE_NAME = L"KeepAlive";
 
 bool IsAutoStartEnabled()
 {
@@ -435,7 +435,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         g_hwndLog = GetDlgItem(hwnd, IDC_EDIT_LOG);
 
         // 系统托盘图标（右下角）
-        g_trayMsgId = RegisterWindowMessageW(L"PCKeepAliveTrayMsg");
+        g_trayMsgId = RegisterWindowMessageW(L"KeepAliveTrayMsg");
         g_nid.cbSize = sizeof(g_nid);
         g_nid.hWnd = hwnd;
         g_nid.uID = 1;
@@ -646,13 +646,13 @@ static void AddUrlDialog(HWND parent)
         wc.cbSize = sizeof(wc);
         wc.lpfnWndProc = AddUrlWndProc;
         wc.hInstance = (HINSTANCE)GetWindowLongPtrW(parent, GWLP_HINSTANCE);
-        wc.lpszClassName = L"PCKeepAliveAddUrlWnd";
+        wc.lpszClassName = L"KeepAliveAddUrlWnd";
         wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
         RegisterClassExW(&wc);
         classRegistered = true;
     }
 
-    HWND hDlg = CreateWindowExW(WS_EX_DLGMODALFRAME, L"PCKeepAliveAddUrlWnd", L"添加网址",
+    HWND hDlg = CreateWindowExW(WS_EX_DLGMODALFRAME, L"KeepAliveAddUrlWnd", L"添加网址",
         WS_POPUP | WS_CAPTION | WS_SYSMENU,
         CW_USEDEFAULT, CW_USEDEFAULT, 360, 160,
         parent, nullptr, nullptr, nullptr);
@@ -717,7 +717,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow)
         FILE* fp = nullptr;
         _wfopen_s(&fp, logPath.c_str(), L"w, ccs=UTF-8");
         if (fp) {
-            fwprintf(fp, L"PCKeepAlive 启动\n");
+            fwprintf(fp, L"KeepAlive 启动\n");
             fwprintf(fp, L"exe路径: %s\n", exePath);
             fwprintf(fp, L"工作目录: %s\n", dir.c_str());
             fwprintf(fp, L"配置文件: %s\n", g_iniPath.c_str());
@@ -733,7 +733,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow)
     wc.cbSize = sizeof(wc);
     wc.lpfnWndProc = WndProc;
     wc.hInstance = hInst;
-    wc.lpszClassName = L"PCKeepAliveWnd";
+    wc.lpszClassName = L"KeepAliveWnd";
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
     if (!RegisterClassExW(&wc)) {
         // 注册失败，写日志
@@ -744,7 +744,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE, LPSTR, int nCmdShow)
     }
 
     // 创建主窗口
-    g_hwndMain = CreateWindowExW(0, L"PCKeepAliveWnd", L"PC KeepAlive - PC保活工具",
+    g_hwndMain = CreateWindowExW(0, L"KeepAliveWnd", L"PC KeepAlive - PC保活工具",
         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
         CW_USEDEFAULT, CW_USEDEFAULT, 560, 680,
         nullptr, nullptr, hInst, nullptr);

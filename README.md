@@ -16,7 +16,7 @@
 
 ## 使用方法
 
-1. 双击 `PCKeepAlive.exe` 运行
+1. 双击 `KeepAlive.exe` 运行
 2. **功能开关区**：勾选/取消各功能模块
 3. **网址列表**：点击「添加」输入网址，「删除选中」移除选中项，「清空」清除全部
 4. **保存配置**：将当前设置保存到 `config.ini`（exe 同目录）
@@ -75,8 +75,8 @@ Url3=https://www.google.com
 ```bash
 # 编译 + strip 去调试符号（产出 ~275KB 独立 exe，无运行时 DLL 依赖）
 x86_64-w64-mingw32-g++ -mwindows -O2 -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 \
-    -static-libgcc -static-libstdc++ -static -o PCKeepAlive.exe main.cpp -lwinhttp
-x86_64-w64-mingw32-strip PCKeepAlive.exe
+    -static-libgcc -static-libstdc++ -static -o KeepAlive.exe main.cpp -lwinhttp
+x86_64-w64-mingw32-strip KeepAlive.exe
 ```
 
 > 不加 `-static` 则依赖 `libgcc_s_seh-1.dll` / `libstdc++-6.dll`（~225KB 但需随包附带 DLL）；加 `-static` 并 `strip` 后为 ~275KB 单文件自包含。**务必 strip**，否则调试符号会让 exe 膨胀到 ~2.8MB。
@@ -86,7 +86,7 @@ x86_64-w64-mingw32-strip PCKeepAlive.exe
 ```
 PCKeepAlive-native/
 ├── dist/
-│   └── PCKeepAlive.exe          # 275KB 纯原生 exe（strip 后，无运行时依赖）
+│   └── KeepAlive.exe          # 275KB 纯原生 exe（strip 后，无运行时依赖）
 ├── src/
 │   ├── main.cpp                  # 主程序（入口 + GUI + 所有服务实现）
 │   ├── input_simulator.h         # SendInput 声明
