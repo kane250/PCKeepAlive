@@ -55,6 +55,11 @@ static UINT g_trayMsgId = 0;
 static bool g_trayIconAdded = false;
 static bool g_hiddenToTray = false;
 
+// ─── 统一字体 ───────────────────────────────────────────────
+static HFONT g_hFont = nullptr;
+static HFONT g_hFontBold = nullptr;
+static HFONT g_hFontLog = nullptr;
+
 // ─── 随机间隔 ───────────────────────────────────────────────
 // 基准值 ±50% 随机波动，最小 5 秒
 static int RandomizeInterval(int baseSeconds)
@@ -393,46 +398,67 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     switch (msg) {
     case WM_CREATE: {
         Log(L"WM_CREATE: 开始创建控件");
-        // 功能开关复选框
+
+        // 创建统一字体（微软雅黑）
+        g_hFont = CreateFontW(-15, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+            CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Microsoft YaHei");
+        g_hFontBold = CreateFontW(-16, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
+            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+            CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Microsoft YaHei");
+        g_hFontLog = CreateFontW(-14, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
+            CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Consolas");
+
+        // 功能开关 GroupBox
+        CreateWindowW(L"BUTTON", L"功能开关", WS_CHILD | WS_VISIBLE | BS_GROUPBOX,
+            12, 12, 536, 146, hwnd, nullptr, nullptr, nullptr);
+        // 复选框统一左对齐，间距 26
         CreateWindowW(L"BUTTON", L"鼠标随机移动", WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-            20, 35, 200, 22, hwnd, (HMENU)IDC_CHK_MOUSE, nullptr, nullptr);
+            30, 40, 200, 24, hwnd, (HMENU)IDC_CHK_MOUSE, nullptr, nullptr);
         CreateWindowW(L"BUTTON", L"键盘随机活动", WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-            20, 60, 200, 22, hwnd, (HMENU)IDC_CHK_KEYBOARD, nullptr, nullptr);
+            30, 66, 200, 24, hwnd, (HMENU)IDC_CHK_KEYBOARD, nullptr, nullptr);
         CreateWindowW(L"BUTTON", L"阻止睡眠/休眠", WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-            20, 85, 200, 22, hwnd, (HMENU)IDC_CHK_SLEEP, nullptr, nullptr);
+            30, 92, 200, 24, hwnd, (HMENU)IDC_CHK_SLEEP, nullptr, nullptr);
         CreateWindowW(L"BUTTON", L"定期 Web 访问", WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-            20, 110, 200, 22, hwnd, (HMENU)IDC_CHK_WEB, nullptr, nullptr);
+            30, 118, 200, 24, hwnd, (HMENU)IDC_CHK_WEB, nullptr, nullptr);
         CreateWindowW(L"BUTTON", L"开机自动启动", WS_CHILD | WS_VISIBLE | BS_AUTOCHECKBOX,
-            20, 135, 200, 22, hwnd, (HMENU)IDC_CHK_AUTOSTART, nullptr, nullptr);
+            30, 144, 200, 24, hwnd, (HMENU)IDC_CHK_AUTOSTART, nullptr, nullptr);
 
         // 网址列表 GroupBox
         CreateWindowW(L"BUTTON", L"网址列表", WS_CHILD | WS_VISIBLE | BS_GROUPBOX,
-            10, 170, 516, 120, hwnd, nullptr, nullptr, nullptr);
-        g_hwndLbUrls = CreateWindowW(L"LISTBOX", L"", WS_CHILD | WS_VISIBLE | WS_BORDER | LBS_NOTIFY | WS_VSCROLL,
-            20, 195, 400, 85, hwnd, (HMENU)IDC_LB_URLS, nullptr, nullptr);
+            12, 164, 536, 116, hwnd, nullptr, nullptr, nullptr);
+        g_hwndLbUrls = CreateWindowW(L"LISTBOX", L"", WS_CHILD | WS_VISIBLE | WS_BORDER | LBS_NOTIFY | WS_VSCROLL | LBS_EXTENDEDSEL,
+            22, 188, 396, 80, hwnd, (HMENU)IDC_LB_URLS, nullptr, nullptr);
         CreateWindowW(L"BUTTON", L"添加", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-            430, 195, 70, 24, hwnd, (HMENU)IDC_BTN_ADD, nullptr, nullptr);
+            430, 190, 76, 26, hwnd, (HMENU)IDC_BTN_ADD, nullptr, nullptr);
         CreateWindowW(L"BUTTON", L"删除选中", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-            430, 225, 70, 24, hwnd, (HMENU)IDC_BTN_DELETE, nullptr, nullptr);
+            430, 222, 76, 26, hwnd, (HMENU)IDC_BTN_DELETE, nullptr, nullptr);
         CreateWindowW(L"BUTTON", L"清空", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-            430, 255, 70, 24, hwnd, (HMENU)IDC_BTN_CLEAR, nullptr, nullptr);
+            430, 254, 76, 26, hwnd, (HMENU)IDC_BTN_CLEAR, nullptr, nullptr);
 
         // 运行日志 GroupBox
         CreateWindowW(L"BUTTON", L"运行日志", WS_CHILD | WS_VISIBLE | BS_GROUPBOX,
-            10, 300, 516, 310, hwnd, nullptr, nullptr, nullptr);
+            12, 288, 536, 312, hwnd, nullptr, nullptr, nullptr);
         CreateWindowW(L"EDIT", L"", WS_CHILD | WS_VISIBLE | WS_BORDER | ES_MULTILINE | ES_READONLY | WS_VSCROLL,
-            20, 325, 496, 275, hwnd, (HMENU)IDC_EDIT_LOG, nullptr, nullptr);
-        g_hwndLog = (HWND)wp; // 没用，下面用 GetDlgItem
+            22, 312, 516, 276, hwnd, (HMENU)IDC_EDIT_LOG, nullptr, nullptr);
 
-        // 底部按钮
+        // 底部按钮（统一宽度 90，右对齐，间距 10）
         CreateWindowW(L"BUTTON", L"保存配置", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-            300, 625, 80, 28, hwnd, (HMENU)IDC_BTN_SAVE, nullptr, nullptr);
+            258, 620, 90, 30, hwnd, (HMENU)IDC_BTN_SAVE, nullptr, nullptr);
         CreateWindowW(L"BUTTON", L"启动", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-            390, 625, 70, 28, hwnd, (HMENU)IDC_BTN_START, nullptr, nullptr);
+            358, 620, 90, 30, hwnd, (HMENU)IDC_BTN_START, nullptr, nullptr);
         CreateWindowW(L"BUTTON", L"停止", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-            470, 625, 70, 28, hwnd, (HMENU)IDC_BTN_STOP, nullptr, nullptr);
+            458, 620, 90, 30, hwnd, (HMENU)IDC_BTN_STOP, nullptr, nullptr);
 
         g_hwndLog = GetDlgItem(hwnd, IDC_EDIT_LOG);
+
+        // 为所有子控件设置统一字体
+        EnumChildWindows(hwnd, [](HWND hChild, LPARAM lParam) -> BOOL {
+            SendMessageW(hChild, WM_SETFONT, (WPARAM)g_hFont, MAKELPARAM(TRUE, 0));
+            return TRUE;
+        }, 0);
+        SendMessageW(g_hwndLog, WM_SETFONT, (WPARAM)g_hFontLog, MAKELPARAM(TRUE, 0));
 
         // 系统托盘图标（右下角）
         g_trayMsgId = RegisterWindowMessageW(L"KeepAliveTrayMsg");
@@ -453,6 +479,18 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         HDC hdc = (HDC)wp;
         SetBkMode(hdc, TRANSPARENT);
         return (INT_PTR)GetSysColorBrush(COLOR_BTNFACE);
+    }
+
+    case WM_CTLCOLOREDIT: {
+        // 日志区深色背景
+        if ((HWND)lp == g_hwndLog) {
+            HDC hdc = (HDC)wp;
+            SetBkColor(hdc, RGB(30, 30, 30));
+            SetTextColor(hdc, RGB(212, 212, 212));
+            SetBkMode(hdc, OPAQUE);
+            return (INT_PTR)GetStockObject(BLACK_BRUSH);
+        }
+        break;
     }
 
     case WM_CLOSE: {

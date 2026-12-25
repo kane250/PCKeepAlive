@@ -2,3 +2,4 @@ config.ini
 log.txt
 *.o
 *.obj
+.temp/
